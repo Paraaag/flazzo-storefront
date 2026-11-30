@@ -617,6 +617,7 @@ export default function Storefront() {
                         {fieldLabels.pincode}
                         <select
                           value={address.pincode}
+                          autoComplete="postal-code"
                           aria-invalid={!!fieldErrors.pincode}
                           onChange={(e) => {
                             const pincode = e.target.value;
@@ -654,9 +655,9 @@ export default function Storefront() {
                           required={k !== "maps"}
                           value={address[k]}
                           type={k === "phone" ? "tel" : "text"}
-                          inputMode={k === "phone" || k === "pincode" ? "numeric" : k === "maps" ? "url" : undefined}
-                          autoComplete={({ name: "name", phone: "tel-national", pincode: "postal-code", street: "street-address" } as Record<string, string>)[k]}
-                          maxLength={k === "phone" ? 16 : k === "pincode" ? 6 : k === "maps" ? 500 : 200}
+                          inputMode={k === "phone" ? "numeric" : k === "maps" ? "url" : undefined}
+                          autoComplete={({ name: "name", phone: "tel-national", street: "street-address" } as Record<string, string>)[k]}
+                          maxLength={k === "phone" ? 16 : k === "maps" ? 500 : 200}
                           placeholder={k === "phone" ? "10-digit number" : k === "maps" ? "Paste the link from Google Maps → Share" : ""}
                           aria-invalid={!!fieldErrors[k]}
                           onChange={(e) => set(k === "phone" ? cleanPhone(e.target.value) : e.target.value)}
