@@ -49,9 +49,21 @@ export const WHATSAPP_NUMBER = (process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || "9180
 
 export const PAYMENT_METHODS = { cash: "Cash at delivery", upi: "UPI at delivery" } as const;
 
-/** Areas we deliver to. Both share the 411045 pincode. */
-export const SERVICE_AREA = { areas: ["Baner", "Mahalunge"], pincode: "411045", label: "Baner & Mahalunge" } as const;
-export const DELIVERY_STRIKE_PRICE = 4;
+/** West Pune pincodes currently available for delivery. */
+export const SERVICE_AREA = {
+  label: "West Pune",
+  pincodes: [
+    { pincode: "411021", area: "Bavdhan, Pashan & Sus" },
+    { pincode: "411045", area: "Baner, Balewadi & Mahalunge" },
+    { pincode: "411007", area: "Aundh" },
+    { pincode: "411067", area: "Aundh" },
+    { pincode: "411057", area: "Hinjawadi" },
+    { pincode: "411061", area: "Pimple Gurav" },
+  ],
+} as const;
+
+export const areaForPincode = (pincode: string) => SERVICE_AREA.pincodes.find((entry) => entry.pincode === pincode)?.area ?? "";
+export const DELIVERY_STRIKE_PRICE = 40;
 
 export const findProduct = (id: string) => products.find((p) => p.id === id);
 

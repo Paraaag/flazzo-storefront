@@ -28,6 +28,7 @@ import {
   DELIVERY_STRIKE_PRICE,
   PAYMENT_METHODS,
   WHATSAPP_NUMBER,
+  areaForPincode,
   type ProductId,
   type PackSize,
   type Grind,
@@ -39,7 +40,7 @@ type Line = { id: ProductId; kg: PackSize; qty: number; grind: Grind; note: stri
 type Address = { name: string; phone: string; flat: string; society: string; street: string; area: string; pincode: string; maps: string };
 type Step = "closed" | "cart" | "details" | "done";
 
-const emptyAddress: Address = { name: "", phone: "", flat: "", society: "", street: "", area: "", pincode: SERVICE_AREA.pincode, maps: "" };
+const emptyAddress: Address = { name: "", phone: "", flat: "", society: "", street: "", area: "", pincode: "", maps: "" };
 
 /** Keeps only digits and trims a pasted +91 / leading 0 so the field always holds the 10-digit number. */
 function cleanPhone(raw: string) {
@@ -78,8 +79,8 @@ const fieldLabels: Record<keyof Address, string> = {
   flat: "Flat / House no.",
   society: "Society / Building",
   street: "Road / Full address",
-  area: "Area / Locality",
-  pincode: "Pincode",
+  pincode: "Delivery pincode",
+  area: "Delivery area (based on pincode)",
   maps: "Google Maps location link (optional)",
 };
 
@@ -98,8 +99,7 @@ function validate(a: Address) {
   if (!a.flat.trim()) e.flat = "Flat or house number is required.";
   if (!a.society.trim()) e.society = "Society or building is required.";
   if (!a.street.trim()) e.street = "Road or full address is required.";
-  if (!(SERVICE_AREA.areas as readonly string[]).includes(a.area)) e.area = "Choose Baner or Mahalunge.";
-  if (a.pincode !== SERVICE_AREA.pincode) e.pincode = `We deliver only in ${SERVICE_AREA.pincode}.`;
+  if (!SERVICE_AREA.pincodes.some((entry) => entry.pincode === a.pincode)) e.pincode = "Choose a delivery pincode from the list.";
   const maps = a.maps.trim();
   if (maps && !/^https?:\/\/(maps\.app\.goo\.gl|goo\.gl\/maps|(www\.)?google\.[a-z.]+\/maps|maps\.google\.[a-z.]+)/i.test(maps))
     e.maps = "Paste a Google Maps link, or leave this empty.";
@@ -166,7 +166,8 @@ export default function Storefront() {
           flat: str(a.flat),
           society: str(a.society),
           street: str(a.street),
-          area: (SERVICE_AREA.areas as readonly string[]).includes(a.area) ? a.area : "",
+          area: areaForPincode(str(a.pincode)),
+          pincode: SERVICE_AREA.pincodes.some((entry) => entry.pincode === a.pincode) ? a.pincode : "",
           maps: str(a.maps),
         });
       }
@@ -289,7 +290,7 @@ export default function Storefront() {
         <section className="hero">
           <div className="heroText">
             <p className="eyebrow reveal" style={{ animationDelay: "0ms" }}>
-              <MapPin size={13} /> Now delivering in {SERVICE_AREA.label} · {SERVICE_AREA.pincode}
+              <MapPin size={13} /> Now delivering in {SERVICE_AREA.label}
             </p>
             <h1 className="reveal" style={{ animationDelay: "90ms" }}>
               Your wheat.
@@ -479,7 +480,7 @@ export default function Storefront() {
         <div className="footCol">
           <b>Service area</b>
           <span>
-            Currently delivering in {SERVICE_AREA.label} – {SERVICE_AREA.pincode}
+            Currently delivering in {SERVICE_AREA.label}
           </span>
         </div>
         <div className="footCol">
@@ -600,7 +601,7 @@ export default function Storefront() {
             <form onSubmit={placeOrder} noValidate>
               <h2>Where should we deliver?</h2>
               <p className="muted areaNote">
-                <MapPin size={14} /> We currently deliver in {SERVICE_AREA.label} ({SERVICE_AREA.pincode}).
+                <MapPin size={14} /> We currently deliver across {SERVICE_AREA.label}. Choose your delivery pincode below.
               </p>
               <div className="formGrid">
                 {(Object.keys(fieldLabels) as (keyof Address)[]).map((k) => {
@@ -610,19 +611,37 @@ export default function Storefront() {
                   };
                   const error = fieldErrors[k] && <span className="fieldError">{fieldErrors[k]}</span>;
 
+                  if (k === "pincode") {
+                    return (
+                      <label key={k}>
+                        {fieldLabels.pincode}
+                        <select
+                          value={address.pincode}
+                          aria-invalid={!!fieldErrors.pincode}
+                          onChange={(e) => {
+                            const pincode = e.target.value;
+                            setAddress({ ...address, pincode, area: areaForPincode(pincode) });
+                            if (fieldErrors.pincode) setFieldErrors({ ...fieldErrors, pincode: undefined });
+                          }}
+                        >
+                          <option value="">Choose your pincode</option>
+                          {SERVICE_AREA.pincodes.map(({ pincode, area }) => (
+                            <option key={pincode} value={pincode}>
+                              {pincode} — {area}
+                            </option>
+                          ))}
+                        </select>
+                        {fieldErrors.pincode && <span className="fieldError">{fieldErrors.pincode}</span>}
+                      </label>
+                    );
+                  }
+
                   if (k === "area") {
                     return (
-                      <div key={k} className="fieldLabel">
-                        <span id="areaLabel">{fieldLabels.area}</span>
-                        <div className="seg areaSeg" role="radiogroup" aria-labelledby="areaLabel" aria-invalid={!!fieldErrors.area}>
-                          {SERVICE_AREA.areas.map((a) => (
-                            <button type="button" key={a} role="radio" aria-checked={address.area === a} className={address.area === a ? "on" : ""} onClick={() => set(a)}>
-                              {a}
-                            </button>
-                          ))}
-                        </div>
-                        {error}
-                      </div>
+                      <label key={k}>
+                        {fieldLabels.area}
+                        <input value={address.area} readOnly placeholder="Choose a pincode first" />
+                      </label>
                     );
                   }
 
@@ -635,7 +654,6 @@ export default function Storefront() {
                           required={k !== "maps"}
                           value={address[k]}
                           type={k === "phone" ? "tel" : "text"}
-                          readOnly={k === "pincode"}
                           inputMode={k === "phone" || k === "pincode" ? "numeric" : k === "maps" ? "url" : undefined}
                           autoComplete={({ name: "name", phone: "tel-national", pincode: "postal-code", street: "street-address" } as Record<string, string>)[k]}
                           maxLength={k === "phone" ? 16 : k === "pincode" ? 6 : k === "maps" ? 500 : 200}

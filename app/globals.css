@@ -238,7 +238,7 @@ input, select, textarea {
   transition: border-color 0.2s, box-shadow 0.2s;
 }
 input:focus, textarea:focus, select:focus { outline: none; border-color: var(--purple); box-shadow: 0 0 0 4px #c5f33a66; }
-input[aria-invalid="true"] { border-color: var(--danger); }
+input[aria-invalid="true"], select[aria-invalid="true"] { border-color: var(--danger); }
 textarea { min-height: 64px; resize: vertical; }
 .fieldError { display: block; color: var(--danger); font-size: 12.5px; margin-top: 5px; font-weight: 500; }
 .formError { background: #f9e4e6; color: var(--danger); padding: 12px 14px; border-radius: 12px; font-size: 14px; font-weight: 500; margin: 14px 0 0; }
@@ -247,10 +247,6 @@ textarea { min-height: 64px; resize: vertical; }
 .phoneField input { padding-left: 46px; letter-spacing: 0.04em; }
 input[readonly] { background: #f6f1ea; color: var(--muted); cursor: default; }
 input[readonly]:focus { box-shadow: none; border-color: #ddd4e2; }
-.fieldLabel { display: block; font-size: 13px; font-weight: 600; margin: 10px 0; color: #4b3d58; }
-.seg.areaSeg { grid-template-columns: 1fr 1fr; margin-top: 6px; }
-.seg.areaSeg button { padding: 10px 8px; }
-.areaSeg[aria-invalid="true"] { border-color: var(--danger); }
 .spinner { width: 16px; height: 16px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin 0.7s linear infinite; }
 
 /* FLOATING MINI CART */
