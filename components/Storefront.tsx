@@ -35,6 +35,8 @@ import {
 } from "@/lib/products";
 import { FlourBag } from "./FlourBag";
 import { GrainTexture } from "./GrainTexture";
+import { ReferralField } from "./ReferralField";
+import { noReferral, referralError, referralText, restoreReferral, type Referral } from "@/lib/referral";
 
 type Line = { id: ProductId; kg: PackSize; qty: number; grind: Grind; note: string };
 type Address = { name: string; phone: string; flat: string; society: string; street: string; area: string; pincode: string; maps: string };
@@ -60,9 +62,10 @@ const InstagramIcon = () => (
 const CART_KEY = "flazzo_cart_v1";
 const ADDRESS_KEY = "flazzo_address_v1";
 const PENDING_KEY = "flazzo_pending_order_v1";
+const REFERRAL_DRAFT_KEY = "flazzo_referral_draft_v1";
 const PENDING_TTL = 24 * 60 * 60 * 1000; // ask "did you send it?" again for up to a day
 
-type Pending = { ref: string; total: number; url: string; at: number };
+type Pending = { ref: string; total: number; url: string; at: number; referral?: Referral };
 
 const readCart = (raw: string | null): Line[] => {
   try {
@@ -109,7 +112,7 @@ function validate(a: Address) {
 /** Short, human-friendly order reference, e.g. FLZ-7K3Q9A. */
 const makeRef = () => "FLZ-" + Math.random().toString(36).slice(2, 8).toUpperCase();
 
-function buildWhatsAppText(ref: string, cart: Line[], a: Address, payment: "cash" | "upi", subtotal: number) {
+function buildWhatsAppText(ref: string, cart: Line[], a: Address, payment: "cash" | "upi", subtotal: number, referral: Referral) {
   const items = cart.map((l, i) => {
     const p = products.find((x) => x.id === l.id)!;
     const price = priceFor(l.id, l.kg);
@@ -127,6 +130,7 @@ function buildWhatsAppText(ref: string, cart: Line[], a: Address, payment: "cash
     "Delivery: FREE",
     `*Total: ${money(subtotal)}*`,
     `Payment: ${PAYMENT_METHODS[payment]}`,
+    `Referred by: ${referralText(referral)}`,
     "",
     "*Deliver to*",
     a.name.trim(),
@@ -143,6 +147,8 @@ export default function Storefront() {
   const [hydrated, setHydrated] = useState(false);
   const [step, setStep] = useState<Step>("closed");
   const [address, setAddress] = useState<Address>(emptyAddress);
+  const [referral, setReferral] = useState<Referral>(noReferral);
+  const [referralMessage, setReferralMessage] = useState("");
   const [payment, setPayment] = useState<"cash" | "upi">("upi");
   const [order, setOrder] = useState<(Pending & { sent: boolean }) | null>(null);
   const [formError, setFormError] = useState("");
@@ -173,8 +179,12 @@ export default function Storefront() {
       }
     } catch {}
     try {
+      if (savedCart.length) setReferral(restoreReferral(JSON.parse(sessionStorage.getItem(REFERRAL_DRAFT_KEY) || "null")));
+    } catch {}
+    try {
       const pending: Pending | null = JSON.parse(localStorage.getItem(PENDING_KEY) || "null");
       if (pending && savedCart.length && Date.now() - pending.at < PENDING_TTL) {
+        setReferral(restoreReferral(pending.referral));
         setOrder({ ...pending, sent: false });
         setStep("done");
       } else localStorage.removeItem(PENDING_KEY);
@@ -196,6 +206,16 @@ export default function Storefront() {
   useEffect(() => {
     if (hydrated) localStorage.setItem(ADDRESS_KEY, JSON.stringify(address));
   }, [address, hydrated]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    if (!cart.length || referral.source === "none") sessionStorage.removeItem(REFERRAL_DRAFT_KEY);
+    else sessionStorage.setItem(REFERRAL_DRAFT_KEY, JSON.stringify(referral));
+    if (!cart.length) {
+      setReferral(noReferral);
+      setReferralMessage("");
+    }
+  }, [cart.length, hydrated, referral]);
 
   /** Closing the drawer before confirming means "not sent yet": the cart stays, the pending order is dropped. */
   function closeDrawer() {
@@ -234,8 +254,10 @@ export default function Storefront() {
     setFormError("");
     const errors = validate(address);
     setFieldErrors(errors);
-    if (Object.keys(errors).length) {
-      setFormError("Please check your delivery details.");
+    const message = referralError(referral);
+    setReferralMessage(message);
+    if (Object.keys(errors).length || message) {
+      setFormError("Please check the highlighted order details.");
       return;
     }
     if (cart.length === 0) {
@@ -243,12 +265,12 @@ export default function Storefront() {
       return;
     }
     const ref = makeRef();
-    const url = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(buildWhatsAppText(ref, cart, address, payment, subtotal))}`;
+    const url = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(buildWhatsAppText(ref, cart, address, payment, subtotal, referral))}`;
     // Opened synchronously inside the submit handler so pop-up blockers allow it.
     const win = window.open(url, "_blank", "noopener");
     if (!win) window.location.href = url;
     // Keep the cart until the customer confirms they actually sent the message.
-    const pending: Pending = { ref, total: subtotal, url, at: Date.now() };
+    const pending: Pending = { ref, total: subtotal, url, at: Date.now(), referral };
     localStorage.setItem(PENDING_KEY, JSON.stringify(pending));
     setOrder({ ...pending, sent: false });
     setStep("done");
@@ -693,6 +715,15 @@ export default function Storefront() {
                   </div>
                 );
               })}
+
+              <ReferralField
+                value={referral}
+                error={referralMessage}
+                onChange={(next) => {
+                  setReferral(next);
+                  setReferralMessage("");
+                }}
+              />
 
               <h3 className="formH">Payment at delivery</h3>
               <div className="payment">

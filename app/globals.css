@@ -314,6 +314,12 @@ input[readonly]:focus { box-shadow: none; border-color: #ddd4e2; }
 .seg { display: grid; grid-template-columns: repeat(3, 1fr); background: #fff; border: 1.5px solid var(--line); border-radius: 12px; padding: 3px; gap: 3px; }
 .seg button { border: 0; background: none; border-radius: 9px; padding: 8px; font-weight: 600; font-size: 14px; color: #5b4e66; transition: background 0.2s; }
 .seg button.on { background: var(--purple); color: #fff; }
+.checkoutReferral { margin: 26px 0 0; padding: 0; border: 0; min-width: 0; }
+.checkoutReferral legend { padding: 0; margin: 0 0 10px; font-family: var(--display); font-weight: 800; line-height: 1.15; }
+.referralOptions label { position: relative; margin: 0; cursor: pointer; }
+.referralOptions span { display: grid; place-items: center; min-height: 44px; border-radius: 9px; font-size: 14px; }
+.referralOptions input:checked + span { background: var(--purple); color: #fff; }
+.referralOptions input:focus-visible + span { outline: 2px solid var(--purple3); outline-offset: 2px; }
 .grind textarea { margin-top: 10px; min-height: 48px; font-size: 14px; }
 .payment { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .payment label { display: flex; align-items: center; gap: 10px; border: 1.5px solid var(--line); border-radius: 14px; padding: 14px; margin: 0; font-size: 15px; cursor: pointer; background: #fff; }
